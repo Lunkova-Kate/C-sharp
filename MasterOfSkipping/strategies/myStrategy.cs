@@ -71,7 +71,10 @@ public sealed class MyStrategy : ISkipStrategy
         }
 
         ProcessNewDays(currentDay, history);
-        const double risk = 0.0029; 
+        int currentEnjoyment = currentDay + _skippedClasses;
+        double risk = currentDay == 11 && currentEnjoyment <= 15 // day = 11
+                ? 0.0037
+                : 0.003;
         double randomWeight = RandomWeight * Math.Pow(0.5, currentDay);
 
         // if (currentDay < MinimumObservationDays)
@@ -107,16 +110,14 @@ public sealed class MyStrategy : ISkipStrategy
     {
         while (_processedDays < currentDay)
         {
-            byte askedToday = ReadAskedMask(_processedDays, history);
-            int askingHypotheses =
-                AskingHypothesesByState[_askedYesterday];
-            int notAskingHypotheses =
-                AllHypothesesMask ^ askingHypotheses;
+            byte askedToday = ReadAskedMask(_processedDays, history, out int skippedThatDay);
+            _skippedClasses += skippedThatDay;
+            int askingHypotheses = AskingHypothesesByState[_askedYesterday];
+            int notAskingHypotheses = AllHypothesesMask ^ askingHypotheses;
 
-            for (int subject = 0; subject < SubjectCount; subject++)
+            for (int subject = 0; subject < SubjectCount; ++subject)
             {
-                bool wasAsked =
-                    (askedToday & (1 << subject)) != 0;
+                bool wasAsked = (askedToday & (1 << subject)) != 0;
 
                 _possibleHypotheses[subject] &= wasAsked
                     ? askingHypotheses
@@ -124,24 +125,32 @@ public sealed class MyStrategy : ISkipStrategy
             }
 
             _askedYesterday = askedToday;
-            _processedDays++;
+            ++_processedDays;
         }
     }
 
     private static byte ReadAskedMask(
         int day,
-        IReadOnlyStudentHistory history)
+        IReadOnlyStudentHistory history, out int skippedThatDay)
     {
         byte asked = 0;
+        skippedThatDay = 0;
 
-        for (int subjectIndex = 0;
-             subjectIndex < SubjectCount;
-             subjectIndex++)
+        for (int subjectIndex = 0; subjectIndex < SubjectCount; ++subjectIndex)
         {
             var subject = (Subject)subjectIndex;
 
-            if (history.Attended(day, subject) &&
-                history.WasAsked(day, subject) == true)
+            // if (history.Attended(day, subject) &&
+            //     history.WasAsked(day, subject) == true)
+            // {
+            //     asked |= (byte)(1 << subjectIndex);
+            // }
+
+            if (!history.Attended(day, subject))
+            {
+                ++skippedThatDay;
+            }
+            else if (history.WasAsked(day, subject) == true)
             {
                 asked |= (byte)(1 << subjectIndex);
             }
@@ -154,6 +163,7 @@ public sealed class MyStrategy : ISkipStrategy
     {
         _currentHistory = history;
         _processedDays = 0;
+        _skippedClasses = 0;
         _askedYesterday = 0;
         Array.Fill(_possibleHypotheses, AllHypothesesMask);
         Array.Fill(_decision, true);
@@ -172,19 +182,16 @@ public sealed class MyStrategy : ISkipStrategy
         var hypotheses = new byte[HypothesisCount];
         int index = 0;
 
-        for (int subject = 0; subject < SubjectCount; subject++)
+        for (int subject = 0; subject < SubjectCount; ++subject)
         {
             hypotheses[index++] = (byte)(1 << subject);
         }
 
-        for (int first = 0; first < SubjectCount; first++)
+        for (int first = 0; first < SubjectCount; ++first)
         {
-            for (int second = first + 1;
-                 second < SubjectCount;
-                 second++)
+            for (int second = first + 1;  second < SubjectCount; ++second)
             {
-                hypotheses[index++] =
-                    (byte)((1 << first) | (1 << second));
+                hypotheses[index++] = (byte)((1 << first) | (1 << second));
             }
         }
 
@@ -195,15 +202,13 @@ public sealed class MyStrategy : ISkipStrategy
     {
         var result = new int[AskedStateCount];
 
-        for (int askedState = 0;
-             askedState < AskedStateCount;
-             askedState++)
+        for (int askedState = 0; askedState < AskedStateCount; ++askedState)
         {
             int askingHypotheses = 0;
 
             for (int hypothesisIndex = 0;
                  hypothesisIndex < HypothesisCount;
-                 hypothesisIndex++)
+                 ++hypothesisIndex)
             {
                 if (Predict(
                         (byte)askedState,
