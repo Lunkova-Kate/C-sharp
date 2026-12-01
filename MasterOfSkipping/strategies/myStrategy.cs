@@ -19,8 +19,7 @@ public sealed class MyStrategy : ISkipStrategy
 
     private static readonly byte[] SubjectsUsedByHypothesis = BuildHypotheses();
 
-    private static readonly int[] AskingHypothesesByState =
-        BuildAskingHypothesesByState();
+    private static readonly int[] AskingHypothesesByState = BuildAskingHypothesesByState();
 
     private readonly int[] _possibleHypotheses = new int[SubjectCount];
 
@@ -70,7 +69,7 @@ public sealed class MyStrategy : ISkipStrategy
         }
 
         ProcessNewDays(currentDay, history);
-        const double risk = 0.003;
+        const double risk = 0.0029; 
         double randomWeight = RandomWeight * Math.Pow(0.5, currentDay);
 
         // if (currentDay < MinimumObservationDays)
@@ -81,14 +80,14 @@ public sealed class MyStrategy : ISkipStrategy
 
         int askingToday = AskingHypothesesByState[_askedYesterday];
 
-        for (int subject = 0; subject < SubjectCount; subject++)
+        for (int subject = 0; subject < SubjectCount; ++subject)
         {
             int possible = _possibleHypotheses[subject];
             int asking = possible & askingToday;
 
             double detWeight = GetHypothesisWeight(possible);
             double askingWeight = GetHypothesisWeight(asking);
-            double askProbability = (askingWeight + randomWeight * 0.5) / (detWeight + randomWeight);
+            double askProbability = (askingWeight + randomWeight * 0.5) / (detWeight + randomWeight); // доля веса на вопрос
 
             // bool allPossibleRulesPredictNoQuestion =
             //     possible != 0 &&
