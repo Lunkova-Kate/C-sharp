@@ -1,5 +1,6 @@
 namespace MasterOfSkipping;
 
+using System.Numerics;
 
 public sealed class MyStrategy : ISkipStrategy
 {
@@ -27,6 +28,7 @@ public sealed class MyStrategy : ISkipStrategy
 
     private IReadOnlyStudentHistory? _currentHistory;
     private int _processedDays;
+    private int _skippedClasses;
     private byte _askedYesterday;
 
     public MyStrategy()
@@ -87,7 +89,7 @@ public sealed class MyStrategy : ISkipStrategy
 
             double detWeight = GetHypothesisWeight(possible);
             double askingWeight = GetHypothesisWeight(asking);
-            double askProbability = (askingWeight + randomWeight * 0.5) / (detWeight + randomWeight); // доля веса на вопрос
+            double askProbability = (askingWeight + randomWeight * 0.5) / (detWeight + randomWeight);
 
             // bool allPossibleRulesPredictNoQuestion =
             //     possible != 0 &&
