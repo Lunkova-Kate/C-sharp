@@ -1,12 +1,21 @@
 namespace MasterOfSkipping;
 
+
 public sealed class MyStrategy : ISkipStrategy
 {
     private const int SubjectCount = 6;
     private const int HypothesisCount = 21;
-    private const int MinimumObservationDays = 10;
+    // private const int MinimumObservationDays = 10;
     private const int AllHypothesesMask = (1 << HypothesisCount) - 1;
     private const int AskedStateCount = 1 << SubjectCount;
+
+    private const int YesterdayHypMask = (1 << SubjectCount) - 1;
+
+    private const double RandomWeight = 1.0 / 3.0;
+    private const double YesterdayWeight = 1.0 / 18.0;
+    private const double XorWeight = 1.0 / 45.0;
+
+
 
     private static readonly byte[] SubjectsUsedByHypothesis = BuildHypotheses();
 
@@ -27,6 +36,14 @@ public sealed class MyStrategy : ISkipStrategy
     }
 
     public string Name => "My Strategy";
+
+
+    private static double GetHypothesisWeight(int hypotheses)
+    {
+        int yesterdayCount = BitOperations.PopCount((uint)(hypotheses & YesterdayHypMask));// 1
+        int xorCount = BitOperations.PopCount((uint)(hypotheses & ~YesterdayHypMask));
+        return yesterdayCount * YesterdayWeight + xorCount * XorWeight;
+    }
 
     public bool[] DecideDay(int currentDay, IReadOnlyStudentHistory history)
     {
@@ -53,24 +70,31 @@ public sealed class MyStrategy : ISkipStrategy
         }
 
         ProcessNewDays(currentDay, history);
+        const double risk = 0.003;
+        double randomWeight = RandomWeight * Math.Pow(0.5, currentDay);
 
-        if (currentDay < MinimumObservationDays)
-        {
-            Array.Fill(_decision, true);
-            return _decision;
-        }
+        // if (currentDay < MinimumObservationDays)
+        // {
+        //     Array.Fill(_decision, true);
+        //     return _decision;
+        // }
 
         int askingToday = AskingHypothesesByState[_askedYesterday];
 
         for (int subject = 0; subject < SubjectCount; subject++)
         {
             int possible = _possibleHypotheses[subject];
+            int asking = possible & askingToday;
 
-            bool allPossibleRulesPredictNoQuestion =
-                possible != 0 &&
-                (possible & askingToday) == 0;
+            double detWeight = GetHypothesisWeight(possible);
+            double askingWeight = GetHypothesisWeight(asking);
+            double askProbability = (askingWeight + randomWeight * 0.5) / (detWeight + randomWeight);
 
-            _decision[subject] = !allPossibleRulesPredictNoQuestion;
+            // bool allPossibleRulesPredictNoQuestion =
+            //     possible != 0 &&
+            //     (possible & askingToday) == 0;
+
+            _decision[subject] = askProbability >= risk;
         }
 
         return _decision;
