@@ -29,9 +29,9 @@ public sealed class MyStrategy : ISkipStrategy
     private int _skippedClasses;
     private byte _askedYesterday;
 
-    public MyStrategy() : this(firstDay: 1)
-    {
-    }
+    // public MyStrategy() : this(firstDay: 1)
+    // {
+    // }
 
     public MyStrategy(int firstDay)
     {
