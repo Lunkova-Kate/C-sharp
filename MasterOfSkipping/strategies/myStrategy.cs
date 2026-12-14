@@ -1,12 +1,12 @@
 namespace MasterOfSkipping;
 
+using System;
 using System.Numerics;
 
-public sealed class MyStrategy : ISkipStrategy
+public sealed class MyStrategyContextual : ISkipStrategy
 {
     private const int SubjectCount = 6;
     private const int HypothesisCount = 21;
-    // private const int MinimumObservationDays = 10;
     private const int AllHypothesesMask = (1 << HypothesisCount) - 1;
     private const int AskedStateCount = 1 << SubjectCount;
 
@@ -15,9 +15,6 @@ public sealed class MyStrategy : ISkipStrategy
     private const double RandomWeight = 1.0 / 3.0;
     private const double YesterdayWeight = 1.0 / 18.0;
     private const double XorWeight = 1.0 / 45.0;
-
-
-
     private static readonly byte[] SubjectsUsedByHypothesis = BuildHypotheses();
 
     private static readonly int[] AskingHypothesesByState = BuildAskingHypothesesByState();
@@ -31,17 +28,16 @@ public sealed class MyStrategy : ISkipStrategy
     private int _skippedClasses;
     private byte _askedYesterday;
 
-    public MyStrategy()
+    public MyStrategyContextual()
     {
         Reset(null);
     }
 
-    public string Name => "My Strategy";
-
+    public string Name => nameof(MyStrategyContextual);
 
     private static double GetHypothesisWeight(int hypotheses)
     {
-        int yesterdayCount = BitOperations.PopCount((uint)(hypotheses & YesterdayHypMask));// 1
+        int yesterdayCount = BitOperations.PopCount((uint)(hypotheses & YesterdayHypMask));
         int xorCount = BitOperations.PopCount((uint)(hypotheses & ~YesterdayHypMask));
         return yesterdayCount * YesterdayWeight + xorCount * XorWeight;
     }
@@ -71,18 +67,8 @@ public sealed class MyStrategy : ISkipStrategy
         }
 
         ProcessNewDays(currentDay, history);
-        int currentEnjoyment = currentDay + _skippedClasses;
-        double risk = currentDay == 11 && currentEnjoyment <= 15 // day = 11
-                ? 0.0037
-                : 0.003;
+        double risk = GetRiskThreshold(currentDay);
         double randomWeight = RandomWeight * Math.Pow(0.5, currentDay);
-
-        // if (currentDay < MinimumObservationDays)
-        // {
-        //     Array.Fill(_decision, true);
-        //     return _decision;
-        // }
-
         int askingToday = AskingHypothesesByState[_askedYesterday];
 
         for (int subject = 0; subject < SubjectCount; ++subject)
@@ -94,14 +80,40 @@ public sealed class MyStrategy : ISkipStrategy
             double askingWeight = GetHypothesisWeight(asking);
             double askProbability = (askingWeight + randomWeight * 0.5) / (detWeight + randomWeight);
 
-            // bool allPossibleRulesPredictNoQuestion =
-            //     possible != 0 &&
-            //     (possible & askingToday) == 0;
-
             _decision[subject] = askProbability >= risk;
         }
 
         return _decision;
+    }
+
+    private double GetRiskThreshold(int day)
+    {
+        double original = day == 11 && day + _skippedClasses <= 15
+            ? 0.0037
+            : 0.003;
+        if (day is < 8 or > 11)
+        {
+            return original;
+        }
+
+        int randomOnly = 0;
+        foreach (int hypotheses in _possibleHypotheses)
+        {
+            if (hypotheses == 0)
+            {
+                ++randomOnly;
+            }
+        }
+
+
+        return (day, randomOnly) switch
+        {
+            (8, 1) => 0.00355,
+            (9, 1) => 0.0025,
+            (10, 2 or 3) => 0.0039,
+            (11, 1) => 0.0019,
+            _ => original
+        };
     }
 
     private void ProcessNewDays(
@@ -139,12 +151,6 @@ public sealed class MyStrategy : ISkipStrategy
         for (int subjectIndex = 0; subjectIndex < SubjectCount; ++subjectIndex)
         {
             var subject = (Subject)subjectIndex;
-
-            // if (history.Attended(day, subject) &&
-            //     history.WasAsked(day, subject) == true)
-            // {
-            //     asked |= (byte)(1 << subjectIndex);
-            // }
 
             if (!history.Attended(day, subject))
             {
@@ -189,7 +195,7 @@ public sealed class MyStrategy : ISkipStrategy
 
         for (int first = 0; first < SubjectCount; ++first)
         {
-            for (int second = first + 1;  second < SubjectCount; ++second)
+            for (int second = first + 1; second < SubjectCount; ++second)
             {
                 hypotheses[index++] = (byte)((1 << first) | (1 << second));
             }
